@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>会话地图</title>
+<link rel="stylesheet" href="map.css">
+<script defer src="vendor/markdown-it.min.js"></script>
+<script defer src="vendor/highlight.min.js"></script>
+<script defer src="canvas.js"></script>
+<script defer src="map.js"></script>
+</head>
+<body>
+<header class="top">
+ <strong><i data-icon="tree"></i>会话地图</strong><span id="project"></span>
+ <div class="scope"><button id="focus">当前会话</button><button id="all">全部会话</button></div>
+ <nav><button id="find" title="项目搜索 ⌘F"><i data-icon="search"></i><span>搜索</span></button>
+ <button id="manage" title="分支管理"><i data-icon="branch"></i><span>分支</span></button>
+ <button id="memory" title="共享记忆"><i data-icon="note"></i><span>记忆</span></button>
+ <button id="reload" title="刷新地图"><i data-icon="refresh"></i></button></nav>
+</header>
+<main>
+ <section class="conversation-pane">
+  <div class="railbox"><label><input id="number" type="number" min="1" aria-label="跳转到第几轮"><span id="total"></span></label>
+   <nav id="turn-rail" aria-label="轮次快速预览"></nav><button id="latest">末轮 →</button>
+   <div id="turn-preview" hidden></div>
+  </div>
+  <section class="map" aria-label="会话地图画布">
+   <div id="viewport" tabindex="0"><div id="scene"></div></div>
+   <div class="toolbar">
+    <button id="arrange" title="重置当前画布的卡片位置"><i data-icon="grid"></i>整理</button>
+    <button id="locate" title="定位选中卡片 F"><i data-icon="locate"></i>定位</button>
+    <b></b><button id="minus" aria-label="缩小">−</button><button id="zoom" title="恢复到 100%">100%</button><button id="plus" aria-label="放大">＋</button><button id="fit" title="适应整张画布">适应</button>
+   </div>
+   <canvas id="mini" width="360" height="140" title="点击缩略地图移动视野"></canvas>
+   <button id="toggleDetail" title="展开或收起详情"><i data-icon="panel"></i></button>
+  </section>
+ </section>
+ <aside class="details">
+  <div class="readbar"><h2 id="round">问答详情</h2><span id="reading"></span><button id="star" title="收藏此轮">☆</button><button id="rename" title="修改地图标题"><i data-icon="edit"></i></button><button id="open" title="在 Codex 中打开对话"><i data-icon="open"></i></button></div>
+  <div id="detail" tabindex="0"></div>
+  <div id="quick"><button id="fork" class="primary"><i data-icon="branch"></i>从此处分支</button><button id="continue">续聊到末尾</button></div>
+  <section id="composer" hidden>
+   <div class="row"><strong id="target"></strong><button id="cancel" title="收起并保留草稿">×</button></div>
+   <div id="phrases"><button>展开说明</button><button>举例</button><button>对比方案</button></div>
+   <textarea id="question" aria-label="追问内容" maxlength="8000" placeholder="输入问题，⌘ Enter 发送"></textarea>
+   <label id="include"><input id="attach" type="checkbox"> 附带共享记忆</label>
+   <div id="handoff" hidden>原对话正由 Codex 占用，消息尚未发送。复制后请在原对话粘贴并确认发送。<button id="copyOpen">复制并打开原对话</button></div>
+   <div class="row"><small>只读 · 禁用命令联网</small><button id="send" class="primary">发送</button></div>
+  </section>
+  <section id="live" hidden><div class="row"><strong id="progress">正在回答</strong><button id="stop">停止</button></div><div id="stream"></div></section>
+ </aside>
+</main>
+<footer><span id="status" role="status">正在读取本地对话…</span><span id="hint">拖动卡片标题移动 · 双击卡片定位 · ⌘ F 搜索</span></footer>
+<aside class="float" id="sessions" hidden>
+ <div class="row"><h2>项目搜索</h2><button class="close">×</button></div>
+ <div class="row"><input id="search" type="search" placeholder="搜索每一轮的提问、回答或标题"><button id="stars">☆ 收藏</button></div>
+ <div id="matches"></div><div id="threads" class="list"></div>
+</aside>
+<aside class="float" id="branches" hidden>
+ <div class="row"><h2>分支管理</h2><button class="close">×</button></div>
+ <p>主线会用蓝色标出。隐藏只影响地图，随时可以恢复。</p>
+ <div id="branchList" class="list"></div>
+</aside>
+<aside class="float" id="notes" hidden>
+ <div class="row"><h2>共享记忆</h2><button class="close">×</button></div>
+ <p id="noteTitle"></p>
+ <textarea id="memo" maxlength="1800" placeholder="记录多条分支都要遵守的目标、约定或结论…"></textarea>
+ <p>只保存在本机，属于这棵对话树。仅在发送前勾选「附带共享记忆」时加入问题。</p>
+ <div class="row"><button id="extract">加入选中轮摘要</button><button class="primary" id="commit">保存记忆</button></div>
+</aside>
+<aside class="float" id="editor" hidden>
+ <div class="row"><h2>修改地图标题</h2><button class="close">×</button></div>
+ <p>仅影响这张地图。留空可还原原始提问。</p><input id="alias" maxlength="100" aria-label="自定义标题">
+ <div class="row"><small>原始对话保持不变</small><button id="setName" class="primary">保存</button></div>
+</aside>
+<button id="quote" hidden class="primary">引用并分支</button>
+<div id="toast" hidden role="status"></div>
+</body></html>
