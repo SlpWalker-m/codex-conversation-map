@@ -60,6 +60,7 @@ function closeDraft(){
  state.draft=null;$('composer').hidden=true;$('quick').hidden=!$('live').hidden;
 }
 function reset(id){
+ if(contextDialog.open)contextDialog.close();
  session=id;dirty=false;tree={nodes:{},main:{},hidden:{},notes:{}};view={collapsed:{}};
  Object.assign(state,{threads:[],focus:null,selected:null,current:null,scale:1,run:null,stars:false,busy:false});
  drag=pan=null;pop(null);closeDraft();showLive(null);
@@ -179,7 +180,7 @@ async function checkConversation(){
   }
   if(info.refresh)waitingRefresh=true;
   const live=byId(session)?.turns.at(-1)?.status==='inProgress';
-  if(!state.run&&!state.draft&&!drag&&!pan&&!window.getSelection()?.toString()&&
+  if(!state.run&&!state.draft&&!contextDialog.open&&!drag&&!pan&&!window.getSelection()?.toString()&&
      (waitingRefresh||(live&&Date.now()-lastTail>5000))){
    waitingRefresh=false;lastTail=Date.now();await reloadGraph();
   }
@@ -263,6 +264,7 @@ function renderDetail(){
  $('star').textContent=c&&meta(c).star?'★':'☆';$('star').classList.toggle('on',!!c&&!!meta(c).star);
  for(const id of ['star','rename','open','memory','manage'])$(id).disabled=!c;
  $('fork').disabled=!turn||turn.status!=='completed'||t.archived||state.busy;
+ $('newContext').disabled=$('fork').disabled;
  $('continue').disabled=!t||t.turns.at(-1)?.status!=='completed'||t.archived||state.busy;
  if(!turn){detail.append(el('p','muted',t?.error||'选择一轮问答查看详情'));return;}
  detail.append(el('h3','','提问'),el('p','question',turn.question||'无文字提问'),el('h3','','回答'));
@@ -304,6 +306,129 @@ function render(){
  if(!$('sessions').hidden)renderThreads();
  announce();
 }
+const contextDialog=$('contextDialog');
+let contextSource=null;
+
+function contextMessage(){
+ const parts=[];
+ function add(title,value){
+  if(value.trim())parts.push('【'+title+'】\n'+value.trim());
+ }
+ add('背景',$('background').value);
+ add('约束',$('constraints').value);
+ const excerpts=[];
+ for(const row of contextSource.rows){
+  if(row.check.checked&&row.editor.value.trim()){
+   excerpts.push('第 '+row.number+' 轮\n'+row.editor.value.trim());
+  }
+ }
+ if(excerpts.length)add('历史问答，仅供参考',excerpts.join('\n\n'));
+ add('新的问题',$('nextQuestion').value);
+ return parts.join('\n\n');
+}
+
+function refreshContext(){
+ const count=contextSource.rows.filter(row=>row.check.checked).length;
+ const message=contextMessage();
+ const length=Array.from(message).length;
+ $('historyTitle').textContent='历史轮次 · 已选 '+count+' 轮';
+ $('contextCount').textContent=length+' / 10000 字 · 首轮只读';
+ $('messagePreview').value=message;
+ let error='';
+ if(!count)error='请至少选择一轮历史问答。';
+ else if(length>10000)error='超出 '+(length-10000)+' 字，请精简原文或减少勾选轮次。';
+ else if(!$('nextQuestion').value.trim())error='填写新的问题后即可发送。';
+ $('contextFeedback').textContent=error;
+ $('createContext').disabled=!!error||state.busy;
+}
+
+function togglePreview(preview){
+ $('contextBody').hidden=preview;
+ $('messagePreview').hidden=!preview;
+ $('previewContext').textContent=preview?'返回编辑':'预览首条消息';
+ if(preview)$('messagePreview').scrollTop=0;
+}
+
+function openContext(){
+ const thread=currentThread(),turn=currentTurn();
+ if(state.busy||state.run||!turn||thread.archived||turn.status!=='completed')return;
+ pop(null);
+ if(contextSource?.session===session&&contextSource.thread===thread.id&&contextSource.turn===turn.id){
+  contextDialog.showModal();
+  return;
+ }
+ const anchor=thread.turns.indexOf(turn);
+ contextSource={session,thread:thread.id,turn:turn.id,rows:[]};
+ $('historyRows').replaceChildren();
+ $('excerpts').replaceChildren();
+ $('historySearch').value='';
+ $('background').value=thread.title;
+ $('constraints').value='';
+ $('nextQuestion').value='';
+ thread.turns.slice(0,anchor+1).forEach((item,index)=>{
+  const number=index+1;
+  const label=el('label');
+  const check=el('input');
+  check.type='checkbox';
+  check.checked=item===turn;
+  const name='第 '+number+' 轮'+(check.checked?' · 当前轮':'');
+  label.append(check,el('span','line2',name+'　'+(item.question||item.answer||'无文字内容').slice(0,120)));
+  const field=el('label','','第 '+number+' 轮原文');
+  const editor=el('textarea');
+  editor.rows=7;
+  editor.value=['提问',item.question,'','回答',item.answer].join('\n');
+  field.append(editor);
+  field.hidden=!check.checked;
+  check.onchange=()=>{
+   field.hidden=!check.checked;
+   refreshContext();
+   if(check.checked)field.scrollIntoView({block:'nearest'});
+  };
+  contextSource.rows.push({number,label,check,editor,item});
+  $('historyRows').append(label);
+  $('excerpts').append(field);
+ });
+ togglePreview(false);
+ refreshContext();
+ contextDialog.showModal();
+ $('historyRows').scrollTop=$('historyRows').scrollHeight;
+ $('contextFields').scrollTop=0;
+}
+$('historySearch').oninput=()=>{
+ const query=$('historySearch').value.trim().toLowerCase();
+ for(const {label,item} of contextSource.rows){
+  label.hidden=![label.textContent,item.question,item.answer].some(value=>value.toLowerCase().includes(query));
+ }
+};
+$('contextFields').oninput=refreshContext;
+$('newContext').onclick=openContext;
+$('previewContext').onclick=()=>togglePreview($('messagePreview').hidden);
+$('dismissContext').onclick=()=>contextDialog.close();
+contextDialog.oncancel=event=>event.preventDefault();
+
+async function createContext(){
+ const source=contextSource;
+ if(!contextDialog.open||state.busy||state.run||source.session!==session)return;
+ refreshContext();
+ if($('createContext').disabled)return;
+ state.busy=true;
+ contextDialog.inert=true;
+ $('contextFeedback').textContent='正在创建新对话…';
+ try{
+  const result=await api('send',{thread:source.thread,turn:source.turn,mode:'context',question:contextMessage()});
+  contextDialog.close();
+  contextSource=null;
+  showLive(result);
+  status('已创建独立对话，正在回答…');
+ }catch(error){
+  $('contextFeedback').textContent=error.message;
+ }finally{
+  contextDialog.inert=false;
+  state.busy=false;
+ }
+}
+$('createContext').onclick=createContext;
+
 function compose(mode,quote=''){
  const t=currentThread(),turn=mode==='branch'?currentTurn():t?.turns.at(-1);
  if(!t||turn?.status!=='completed'||t.archived||state.run||state.busy){toast('仅支持未归档对话中的已完成轮次');return;}
@@ -361,7 +486,7 @@ async function submit(){
 function showLive(run){
  state.run=run;$('live').hidden=!run;$('quick').hidden=!!run||!!state.draft;
  if(!run){$('stream').textContent='';return;}
- $('progress').textContent='正在回答 · '+(byId(run.thread)?.title||'新分支');
+ $('progress').textContent='正在回答 · '+(byId(run.thread)?.title||(run.mode==='context'?'新对话':'新分支'));
  const s=$('stream');
  if(s.textContent!==run.text){s.textContent=run.text||'等待回复…';s.scrollTop=s.scrollHeight;}
 }
@@ -371,6 +496,7 @@ function openNotes(){
  $('memo').value=entry?.text||'';pop('notes');$('memo').focus();
 }
 function esc(){
+ if(contextDialog.open){if(!state.busy)contextDialog.close();return;}
  if(document.querySelector('.float:not([hidden])')){pop(null);return;}
  if(state.draft){closeDraft();return;}
  api('close');
@@ -447,6 +573,7 @@ document.addEventListener('pointerdown',e=>{
 document.addEventListener('keydown',e=>{
  if(e.isComposing)return;
  if(e.key==='Escape'){esc();return;}
+ if(contextDialog.open)return;
  if(e.metaKey&&e.key.toLowerCase()==='f'){e.preventDefault();pop('sessions');return;}
  if(e.metaKey||e.ctrlKey||e.altKey||e.target.closest('input,textarea,.float'))return;
  const id=({f:'locate','0':'zoom','+':'plus','=':'plus','-':'minus'})[e.key];

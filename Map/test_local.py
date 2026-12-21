@@ -67,6 +67,11 @@ requires_openai_auth = false
             worker.rpc.process.wait(timeout=5)
     with patch.object(bridge,'active',return_value=(first,str(root))):
         assert run('continue',first,seed) is None
+        fresh,ft=run('context',first,seed)
+        assert fresh!=first and len(ws.turns(first))==1
+        created=next(t for t in ws.graph()['threads'] if t['id']==fresh)
+        assert not created['parent'] and len(created['turns'])==1
+        assert created['turns'][0]['question']=='fixture context'
         b,bt=run('branch',first,seed)
         assert b!=first
         writer.close()

@@ -82,7 +82,11 @@ class Run:
         turn=next((t for t in turns if t['id']==turn_id),None)
         if not turn or turn['status']!='completed': raise ValueError('请选择已完成的轮次。')
         if active()[0]!=ws.current: raise ValueError('左栏已切换，未发送。')
-        if data['mode']=='branch':
+        self.mode=data['mode']
+        if self.mode=='context':
+            params={'cwd':rows[tid][0]['cwd'], 'sandbox':'read-only', 'approvalPolicy':'never'}
+            self.thread=self.rpc.call('thread/start',params)['thread']['id']
+        elif self.mode=='branch':
             child=self.rpc.call('thread/fork',{'threadId':tid,'lastTurnId':turn_id,'excludeTurns':True})['thread']
             self.thread=child['id']
         elif data['mode']=='continue':
@@ -104,6 +108,8 @@ class Run:
                 'input':[{'type':'text','text':text,'text_elements':[]}],
                 'sandboxPolicy':{'type':'readOnly','networkAccess':False},'approvalPolicy':'never'})
         except Exception as e:
+            if self.mode=='context':
+                raise ValueError('已创建新对话，发送未确认。请先在左栏检查，避免重复发送。'+str(e)) from e
             if data['mode']=='branch': raise ValueError('已创建分支，发送未确认。请先检查分支，避免重复发送。'+str(e)) from e
             raise
         with self.lock:
@@ -115,7 +121,7 @@ class Run:
     def snapshot(self):
         with self.lock:
             if self.status=='inProgress' and self.rpc.process.poll() is not None: self.status='failed'
-            return dict(origin=self.origin,thread=self.thread,turn=self.turn,status=self.status,text=self.text)
+            return dict(origin=self.origin,mode=self.mode,thread=self.thread,turn=self.turn,status=self.status,text=self.text)
     def dispose(self):
         with self.lock:
             if self.closed:return

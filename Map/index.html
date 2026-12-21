@@ -40,7 +40,7 @@
  <aside class="details">
   <div class="readbar"><h2 id="round">问答详情</h2><span id="reading"></span><button id="star" title="收藏此轮">☆</button><button id="rename" title="修改地图标题"><i data-icon="edit"></i></button><button id="open" title="在 Codex 中打开对话"><i data-icon="open"></i></button></div>
   <div id="detail" tabindex="0"></div>
-  <div id="quick"><button id="fork" class="primary"><i data-icon="branch"></i>从此处分支</button><button id="continue">续聊到末尾</button></div>
+  <div id="quick"><button id="fork" class="primary"><i data-icon="branch"></i>从此处分支</button><button id="continue">续聊到末尾</button><button id="newContext"><i data-icon="note"></i>带上下文新建对话</button></div>
   <section id="composer" hidden>
    <div class="row"><strong id="target"></strong><button id="cancel" title="收起并保留草稿">×</button></div>
    <div id="phrases"><button>展开说明</button><button>举例</button><button>对比方案</button></div>
@@ -77,4 +77,23 @@
 </aside>
 <button id="quote" hidden class="primary">引用并分支</button>
 <div id="toast" hidden role="status"></div>
+<dialog id="contextDialog" aria-labelledby="contextTitle">
+ <div class="row"><h2 id="contextTitle">带上下文新建对话</h2><button id="dismissContext" aria-label="关闭">×</button></div>
+ <div id="contextBody">
+  <section id="historyPane">
+   <strong id="historyTitle"></strong>
+   <input type="search" id="historySearch" placeholder="搜索历史提问和回答" aria-label="搜索历史轮次">
+   <div id="historyRows"></div>
+  </section>
+  <section id="contextFields">
+   <label>背景<textarea id="background" rows="2" placeholder="要解决什么问题？目前进展如何？"></textarea></label>
+   <label>约束<textarea id="constraints" rows="2" placeholder="例如只能修改指定配置文件"></textarea></label>
+   <div id="excerpts"></div>
+   <label>新的问题<textarea id="nextQuestion" rows="3" placeholder="接下来希望 Codex 做什么？"></textarea></label>
+  </section>
+ </div>
+ <textarea id="messagePreview" hidden readonly aria-label="首条消息预览"></textarea>
+ <div id="contextFeedback" role="status"></div>
+ <div class="row"><small id="contextCount"></small><button id="previewContext">预览首条消息</button><button id="createContext" class="primary">创建并发送</button></div>
+</dialog>
 </body></html>
